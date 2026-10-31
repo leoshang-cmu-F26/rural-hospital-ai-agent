@@ -75,7 +75,10 @@ def load_passages():
     from app.services import methodology_service as source
 
     payload = source.CORPUS_PATH.read_bytes()
-    corpus_hash = hashlib.sha256(payload).hexdigest()
+    # Keep the original Windows-import hash stable on Linux checkouts too.
+    # Only physical JSON line endings change; document content is still verified below.
+    fingerprint_payload = payload.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    corpus_hash = hashlib.sha256(fingerprint_payload).hexdigest()
     corpus = json.loads(payload)
     if corpus.get('schema_version') != 1 or not corpus.get('documents'):
         raise MethodologyVectorUnavailable('Unsupported or empty methodology corpus.')

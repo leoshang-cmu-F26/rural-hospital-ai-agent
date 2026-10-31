@@ -94,6 +94,22 @@ def test_fingerprint_changes_with_embedding_model(configured, monkeypatch):
     assert vectors.load_passages()['fingerprint'] != first
 
 
+def test_corpus_fingerprint_survives_windows_linux_checkout(tmp_path, monkeypatch):
+    payload = service.CORPUS_PATH.read_bytes().replace(b'\r\n', b'\n')
+    path = tmp_path / 'corpus.json'
+    monkeypatch.setattr(service, 'CORPUS_PATH', path)
+    path.write_bytes(payload)
+    linux = vectors.load_passages()
+    path.write_bytes(payload.replace(b'\n', b'\r\n'))
+    windows = vectors.load_passages()
+    assert linux['fingerprint'] == windows['fingerprint']
+    assert linux['passages'] == windows['passages']
+
+    # A changed corpus must still invalidate the active version.
+    path.write_bytes(payload + b' ')
+    assert vectors.load_passages()['fingerprint'] != windows['fingerprint']
+
+
 @pytest.mark.parametrize('value', [[], [0.0] * 1536, [float('nan')] * 1536,
                                   [float('inf')] * 1536, [True] * 1536])
 def test_invalid_vectors_rejected(value):
