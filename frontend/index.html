@@ -6,7 +6,7 @@
 
     <title>Rural Hospital AI Agent</title>
 
-    <link rel="stylesheet" href="./style.css?v=hospital-directory">
+    <link rel="stylesheet" href="./style.css?v=investigation-button">
 </head>
 
 <body>
@@ -42,12 +42,14 @@
                 <section id="directory-selection" class="directory-selection" aria-label="Selected hospital" hidden>
                     <h3 id="selection-name"></h3>
                     <p id="selection-details"></p>
-                    <button type="button" class="investigate-button" data-question="Run a full investigation of">Run investigation</button>
-                    <div class="directory-actions">
-                        <button type="button" class="example-button" data-question="Analyze financial distress and trends for">Financials &amp; trends</button>
-                        <button type="button" class="example-button" data-question="Analyze healthcare access around">Healthcare access</button>
-                    </div>
                 </section>
+                <button id="run-investigation" type="button" class="investigate-button"
+                    data-question="Run a full investigation of" aria-describedby="investigation-hint" disabled>Run investigation</button>
+                <p id="investigation-hint" class="directory-status">Select a hospital from the list to run an investigation.</p>
+                <div id="directory-actions" class="directory-actions" hidden>
+                    <button type="button" class="example-button" data-question="Analyze financial distress and trends for">Financials &amp; trends</button>
+                    <button type="button" class="example-button" data-question="Analyze healthcare access around">Healthcare access</button>
+                </div>
             </fieldset>
         </aside>
 
@@ -122,7 +124,7 @@
 <script src="markdown.js?v=20261016-tribal-directory"></script>
 <script src="financial-charts.js?v=20261028"></script>
 <script src="app.js?v=hospital-directory"></script>
-<script src="hospital-directory.js?v=hospital-directory"></script>
+<script src="hospital-directory.js?v=investigation-button"></script>
 
 </body>
 </html>

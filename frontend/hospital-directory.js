@@ -5,6 +5,9 @@
     const status = document.getElementById("directory-status");
     const retry = document.getElementById("directory-retry");
     const selection = document.getElementById("directory-selection");
+    const investigate = document.getElementById("run-investigation");
+    const investigationHint = document.getElementById("investigation-hint");
+    const directoryActions = document.getElementById("directory-actions");
     const limit = 12;
     let hospitals = [];
     let matches = [];
@@ -119,18 +122,25 @@
         activeIndex = -1;
     }
 
+    function setSelection(hospital) {
+        selected = hospital;
+        selection.hidden = !hospital;
+        investigate.disabled = !hospital;
+        investigationHint.hidden = !!hospital;
+        directoryActions.hidden = !hospital;
+    }
+
     function chooseHospital(hospital) {
         if (sendButton.disabled) {
             return;
         }
-        selected = hospital;
+        setSelection(hospital);
         search.value = hospital.facility_name;
         closeResults();
         status.textContent = "Hospital selected.";
         document.getElementById("selection-name").textContent = hospital.facility_name;
         document.getElementById("selection-details").textContent =
             location(hospital) + " · CCN " + hospital.facility_id;
-        selection.hidden = false;
         currentFacility = {
             facility_name: hospital.facility_name,
             facility_id: hospital.facility_id,
@@ -170,11 +180,13 @@
     });
 
     stateSelect.addEventListener("change", () => {
-        selected = null;
-        selection.hidden = true;
+        setSelection(null);
         loadHospitals();
     });
-    search.addEventListener("input", showResults);
+    search.addEventListener("input", () => {
+        setSelection(null);
+        showResults();
+    });
     search.addEventListener("focus", showResults);
     search.addEventListener("click", () => {
         if (results.hidden) {
@@ -186,14 +198,13 @@
         if (selected && search.value === selected.facility_name) {
             search.value = "";
         }
-        selected = null;
-        selection.hidden = true;
+        setSelection(null);
         closeResults();
         if (!search.disabled) {
             status.textContent = hospitals.length.toLocaleString() + " hospitals in the imported directory.";
         }
     });
-    for (const button of selection.querySelectorAll("[data-question]")) {
+    for (const button of [investigate, ...directoryActions.querySelectorAll("[data-question]")]) {
         button.addEventListener("click", () => {
             if (selected && !sendButton.disabled) {
                 messageInput.value = button.dataset.question + " CMS hospital CCN " + selected.facility_id
