@@ -234,6 +234,10 @@ function addMessage(text, type) {
 function setLoading(isLoading) {
     sendButton.disabled = isLoading;
     messageInput.disabled = isLoading;
+    const directoryControls = document.getElementById("directory-controls");
+    if (directoryControls) {
+        directoryControls.disabled = isLoading;
+    }
 
     if (isLoading) {
         sendButton.textContent = "Thinking...";
@@ -268,6 +272,7 @@ function clearChat() {
     comparisonFacilities = [];
     updateCurrentFacility();
     chatBox.innerHTML = "";
+    chatBox.dispatchEvent?.(new Event("chat-cleared"));
 
     addMessage(
         "Ask about a hospital by name, state and county, or use its CMS CCN. " +
@@ -291,11 +296,6 @@ messageInput.addEventListener("keydown", function (event) {
     }
 });
 
-
-// Focus input when page loads
-window.addEventListener("DOMContentLoaded", function () {
-    messageInput.focus();
-});
 
 // Progress lifecycle: one visible stage and elapsed timer per pending request.
 let progressNode = null;
