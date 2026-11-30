@@ -241,3 +241,131 @@ textarea {
     text-align: left;
 }
 .chart-notes { font-size: 13px; color: #665229; line-height: 1.5; }
+
+/* Investigation workspace and imported hospital directory. */
+:root {
+    --ink: #202d32;
+    --muted: #516169;
+    --border: #d8e2e2;
+    --accent: #8c2131;
+    --teal: #235b57;
+    --focus: #287a73;
+}
+
+body { background: #f1f5f5; color: var(--ink); }
+.app-container { width: 1260px; margin: 30px auto; }
+.app-container > header {
+    margin-bottom: 20px;
+    padding: 28px clamp(20px, 4vw, 44px);
+    border-radius: 16px;
+    background: #702233;
+    color: white;
+}
+header h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); }
+header p { color: #fae8eb; line-height: 1.5; }
+main.workspace {
+    display: grid;
+    grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+    gap: 20px;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+    align-items: start;
+}
+.directory-panel, .chat-panel {
+    min-width: 0;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+.directory-panel { padding: 22px; }
+.chat-panel { overflow: hidden; }
+.directory-panel h2, .chat-header h2 { margin: 0; font-size: 19px; }
+.panel-description { margin: 8px 0 22px; }
+.panel-description, .directory-status, #selection-details {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+#directory-controls { border: 0; margin: 0; min-width: 0; padding: 0; }
+#directory-controls label { display: block; margin: 15px 0 6px; font-weight: 600; font-size: 14px; }
+#directory-state, #directory-search {
+    width: 100%;
+    min-height: 43px;
+    padding: 9px 10px;
+    border: 1px solid #aebfc0;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+}
+#directory-controls :disabled { cursor: default; opacity: .65; }
+:where(button, input, select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.directory-search { position: relative; }
+#directory-results {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + 4px) 0 auto;
+    margin: 0;
+    padding: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+    list-style: none;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px #20373923;
+    overscroll-behavior: contain;
+}
+#directory-results li { padding: 9px 8px; cursor: pointer; border-radius: 5px; }
+#directory-results li:hover, #directory-results li[aria-selected="true"] { background: #e3f1ee; }
+#directory-results strong, #directory-results span { display: block; overflow-wrap: anywhere; }
+#directory-results strong { font-size: 14px; }
+#directory-results span { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.directory-status { margin: 8px 0 0; }
+#directory-retry { margin-top: 10px; }
+.directory-selection {
+    margin-top: 19px;
+    padding: 15px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #f5f9f8;
+}
+.directory-selection h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+#selection-details { margin: 6px 0 0; overflow-wrap: anywhere; }
+.investigate-button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 11px;
+    border: 0;
+    border-radius: 7px;
+    color: white;
+    background: var(--accent);
+    cursor: pointer;
+    font-weight: 600;
+}
+.investigate-button:not(:disabled):hover { background: #702233; }
+.directory-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.directory-actions[hidden] { display: none; }
+.directory-actions .example-button { padding: 6px 9px; }
+.chat-header { display: flex; align-items: center; gap: 12px; padding: 15px 22px; border-bottom: 1px solid var(--border); }
+.chat-box { height: clamp(300px, 49vh, 540px); }
+.agent-message .message-content { background: #edf4f3; }
+.user-message .message-content, #send-button { background: var(--teal); }
+#send-button:hover { background: #1c4945; }
+#message-input { min-width: 0; }
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (max-width: 760px) {
+    .app-container { margin: 12px auto 20px; }
+    .app-container > header { margin-bottom: 12px; padding: 20px; }
+    main.workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .directory-panel, .chat-header { padding: 15px; }
+}

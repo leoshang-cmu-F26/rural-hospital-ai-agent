@@ -55,6 +55,15 @@ def _read(statement, parameters):
         raise ReferenceDataUnavailable('Reference snapshot database unavailable.') from None
 
 
+def hospital_directory_states():
+    """List states with an active imported CMS hospital directory."""
+    rows = _read(
+        "SELECT state FROM hospital_data.reference_coverage WHERE kind = %s ORDER BY state",
+        ('hospital_directory',),
+    )
+    return [row[0] for row in rows]
+
+
 # Cached state snapshots
 
 

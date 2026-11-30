@@ -6,7 +6,7 @@
 
     <title>Rural Hospital AI Agent</title>
 
-    <link rel="stylesheet" href="./style.css?v=20261029-quick-actions">
+    <link rel="stylesheet" href="./style.css?v=investigation-button">
 </head>
 
 <body>
@@ -22,7 +22,42 @@
         </p>
     </header>
 
-    <main>
+    <main class="workspace">
+        <aside class="directory-panel" aria-labelledby="directory-title">
+            <h2 id="directory-title">Hospital Investigation</h2>
+            <p class="panel-description">Search the imported CMS hospital directory.</p>
+            <fieldset id="directory-controls">
+                <legend class="visually-hidden">Hospital directory</legend>
+                <label for="directory-state">State</label>
+                <select id="directory-state" disabled aria-describedby="directory-status"></select>
+                <label for="directory-search">Hospital</label>
+                <div class="directory-search">
+                    <input id="directory-search" type="search" role="combobox" aria-autocomplete="list"
+                        aria-controls="directory-results" aria-expanded="false" aria-describedby="directory-status"
+                        placeholder="Name, city, ZIP or CCN" autocomplete="off" disabled>
+                    <ul id="directory-results" role="listbox" aria-label="CMS hospitals" hidden></ul>
+                </div>
+                <p id="directory-status" class="directory-status" role="status"></p>
+                <button id="directory-retry" class="example-button" type="button" hidden>Retry directory</button>
+                <section id="directory-selection" class="directory-selection" aria-label="Selected hospital" hidden>
+                    <h3 id="selection-name"></h3>
+                    <p id="selection-details"></p>
+                </section>
+                <button id="run-investigation" type="button" class="investigate-button"
+                    data-question="Run a full investigation of" aria-describedby="investigation-hint" disabled>Run investigation</button>
+                <p id="investigation-hint" class="directory-status">Select a hospital from the list to run an investigation.</p>
+                <div id="directory-actions" class="directory-actions" hidden>
+                    <button type="button" class="example-button" data-question="Analyze financial distress and trends for">Financials &amp; trends</button>
+                    <button type="button" class="example-button" data-question="Analyze healthcare access around">Healthcare access</button>
+                </div>
+            </fieldset>
+        </aside>
+
+        <section class="chat-panel" aria-labelledby="chat-title">
+            <div class="chat-header">
+                <h2 id="chat-title">AI Agent Chat</h2>
+                <button type="button" class="example-button clear-button" onclick="clearChat()">Clear chat</button>
+            </div>
         <!-- Successful tool results update this single/pair identity banner. -->
         <div id="current-facility" class="current-facility" hidden aria-live="polite"></div>
 
@@ -41,7 +76,7 @@
 
 
         <!-- Collapse all shortcuts while keeping the message input available. -->
-        <details class="quick-actions" open>
+        <details class="quick-actions">
             <summary>
                 <span class="quick-actions-hide">Hide quick actions</span>
                 <span class="quick-actions-show">Show quick actions</span>
@@ -59,7 +94,6 @@
             <button class="example-button" onclick="useExample('Explain the difference between a geographic HPSA and a population HPSA. Cite the methodology documents.')">Explain data &amp; methods</button>
             <button class="example-button" onclick="useExample('Show a financial trend line chart for Mile Bluff Medical Center in Mauston, Wisconsin, from 2020 to 2024.')">Financial trend chart</button>
             <button class="example-button" onclick="useExample('Show financial comparison bar charts for Mile Bluff Medical Center in Mauston, WI, Reedsburg Area Medical Center in Reedsburg, WI, and Tomah Memorial Hospital in Tomah, WI. Use a common CMS report year and explain fiscal alignment.')">Hospital comparison chart</button>
-            <button class="example-button clear-button" onclick="clearChat()">Clear chat</button>
         </div>
         </details>
 
@@ -81,6 +115,7 @@
 
         </div>
 
+        </section>
     </main>
 
 </div>
@@ -88,7 +123,8 @@
 <!-- Load the safe renderer before the chat controller. -->
 <script src="markdown.js?v=20261016-tribal-directory"></script>
 <script src="financial-charts.js?v=20261028"></script>
-<script src="app.js?v=20261028-charts"></script>
+<script src="app.js?v=hospital-directory"></script>
+<script src="hospital-directory.js?v=investigation-button"></script>
 
 </body>
 </html>

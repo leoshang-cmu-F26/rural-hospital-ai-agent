@@ -15,6 +15,7 @@ from app.models.financial import (
     HospitalFinancialRecord,
 )
 from app.models.hospital import Hospital
+from app.services import reference_store
 from app.services.cms_service import (
     get_hospital_by_id,
     get_hospitals_by_state,
@@ -117,6 +118,34 @@ def rural_hospitals(
         requests.RequestException,
     ) as error:
         raise HTTPException(status_code=HTTP_STATUS.SERVICE_UNAVAILABLE, detail=str(error))
+
+
+@router.get("/hospitals/directory/states", response_model=list[str])
+def hospital_directory_states():
+    """Return only states already imported into the reference database."""
+    try:
+        return reference_store.hospital_directory_states()
+    except reference_store.ReferenceDataUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+
+@router.get("/hospitals/directory/by-state/{state}", response_model=list[Hospital])
+def hospital_directory_by_state(state: str):
+    """Read an imported CMS directory without making a live CMS request."""
+    try:
+        state_code = normalize_state(state)
+        snapshot = reference_store.state_snapshot('hospital_directory', state_code)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except reference_store.ReferenceDataUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+    if snapshot is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No CMS hospital directory has been imported for {state_code}.",
+        )
+    return list(snapshot['records'].values())
 
 
 @router.get("/hospitals/{facility_id}", response_model=Hospital)
