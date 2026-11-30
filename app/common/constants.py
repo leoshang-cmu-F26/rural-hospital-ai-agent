@@ -1,4 +1,11 @@
 from dataclasses import dataclass
+from http import HTTPStatus
+
+
+# Shared HTTP status names for API responses, source checks and retry policies.
+# IntEnum members behave as integers, so FastAPI and requests keep their behavior.
+# Examples: HTTP_STATUS.FORBIDDEN (403), HTTP_STATUS.NOT_FOUND (404).
+HTTP_STATUS = HTTPStatus
 
 
 @dataclass(frozen=True)

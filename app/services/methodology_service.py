@@ -63,10 +63,16 @@ ALIASES = {
 
 def _chunks(text, size=900):
     """Keep exact text spans and offsets, with small overlap across boundaries."""
+
+    # 1. Start at the first source character without normalizing the text.
     start = 0
     while start < len(text):
+
+        # 2. Yield a bounded exact span with its original offsets.
         end = min(start + size, len(text))
         yield start, end, text[start:end]
+
+        # 3. Stop at the final span; otherwise retain 100 characters of overlap.
         if end == len(text):
             break
         start = end - 100
@@ -77,6 +83,8 @@ def _chunks(text, size=900):
 
 def initialize_methodology_index():
     """Atomically rebuild the FTS5 index only when the versioned corpus changes."""
+
+    # 1. Read the corpus and identify the local lexical index version.
     payload = CORPUS_PATH.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
     corpus = json.loads(payload)
@@ -87,21 +95,29 @@ def initialize_methodology_index():
         actual = hashlib.sha256(document['content'].encode('utf-8')).hexdigest()
         if actual != document['content_sha256']:
             raise ValueError('Methodology document checksum mismatch.')
+
+    # 2. Serialize local index setup and rebuilds across threads.
     with _INDEX_LOCK:
         INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(INDEX_PATH, timeout=10)) as connection:
             with connection:
+
+                # 2.1 Ensure metadata and FTS5 tables exist inside the transaction.
                 connection.execute(
                     'CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT)'
                 )
                 connection.execute(
                     'CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(title, topic, content, source_json UNINDEXED)'
                 )
+
+                # 2.2 Reuse the index when its stored corpus checksum matches.
                 cached = connection.execute(
                     "SELECT value FROM metadata WHERE key='corpus_sha256'"
                 ).fetchone()
                 if cached and cached[0] == digest:
                     return
+
+                # 2.3 Replace indexed passages while retaining exact text and source metadata.
                 connection.execute('DELETE FROM passages')
                 for document in corpus['documents']:
                     for index, (start, end, content) in enumerate(_chunks(document['content'])):
@@ -118,6 +134,8 @@ def initialize_methodology_index():
                             'source_page',
                         ):
                             metadata[key] = document.get(key)
+
+                        # 2.4 Attach chunk identity and offsets before inserting the FTS row.
                         metadata['passage_id'] = document['id'] + ':' + str(index)
                         metadata['start_offset'] = start
                         metadata['end_offset'] = end
@@ -125,6 +143,8 @@ def initialize_methodology_index():
                             'INSERT INTO passages(title, topic, content, source_json) VALUES (?, ?, ?, ?)',
                             (document['title'], document['topic'], content, json.dumps(metadata)),
                         )
+
+                # 2.5 Publish the checksum only after all replacement passages are inserted.
                 connection.execute(
                     "INSERT OR REPLACE INTO metadata VALUES ('corpus_sha256', ?)", (digest,)
                 )
@@ -140,15 +160,21 @@ def retrieve_lexical_methodology(query, limit=3):
         return {'error': 'Provide a methodology question of 1–600 characters.'}
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 4:
         return {'error': 'limit must be between 1 and 4.'}
+
+    # 1.1 Remove stopwords and deduplicate literal English query tokens.
     tokens = []
     for token in re.findall(r'[a-z0-9]+', query.lower()):
         if len(token) > 1 and token not in STOPWORDS and token not in tokens:
             tokens.append(token)
+
+    # 1.2 Add configured domain aliases, including supported Chinese terms.
     for key, expansion in ALIASES.items():
         if key in query.lower():
             for token in expansion:
                 if token not in tokens:
                     tokens.append(token)
+
+    # 1.3 Prepare an available but empty evidence response.
     result = {
         'report_kind': 'methodology_retrieval',
         'retrieval_method': 'SQLite FTS5 / BM25 lexical retrieval',
@@ -161,15 +187,21 @@ def retrieve_lexical_methodology(query, limit=3):
             'Lexical matches are not semantic confidence. If passages do not support the question, say evidence is insufficient.',
         ],
     }
+
+    # 1.4 Return no matches when tokenization yields no supported terms.
     if not tokens:
         return result
     # 2. Build/reuse the local index. Query text never becomes raw FTS or SQL syntax.
     try:
         initialize_methodology_index()
+
+        # 2.1 Quote bounded tokens to build a controlled FTS expression.
         query_parts = []
         for token in tokens[:35]:
             query_parts.append('"' + token + '"')
         expression = ' OR '.join(query_parts)
+
+        # 2.2 Retrieve capped BM25-ranked rows using bound SQL parameters.
         with closing(sqlite3.connect(INDEX_PATH, timeout=10)) as connection:
             rows = connection.execute(
                 'SELECT content, source_json FROM passages WHERE passages MATCH ? ORDER BY bm25(passages, 2, 0.2, 1, 0) LIMIT ?',
@@ -183,12 +215,16 @@ def retrieve_lexical_methodology(query, limit=3):
             passage_data['excerpt'] = content
 
             result['passages'].append(passage_data)
+
+        # 3.1 Distinguish passage matches from proof of the requested claim.
         result['has_matches'] = bool(rows)
         # A match is only retrieval support; the model must still check entailment.
         result['support_note'] = (
             'has_matches means matching passages exist, not that every claim in the question is established.'
         )
         return result
+
+    # 4. Preserve response fields while reporting a sanitized index failure.
     except (OSError, ValueError, sqlite3.Error):
         error_response = {}
         for copied_key, copied_value in (result).items():
@@ -204,25 +240,37 @@ def retrieve_lexical_methodology(query, limit=3):
 
 def retrieve_methodology(query, limit=3):
     """Keep the Agent tool stable while switching its retrieval backend."""
+
+    # 1. Validate question length and requested result count.
     if not isinstance(query, str) or not query.strip() or len(query) > 600:
         return {'error': 'Provide a methodology question of 1–600 characters.'}
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 4:
         return {'error': 'limit must be between 1 and 4.'}
+
+    # 2. Select the configured backend; lexical mode must be explicit.
     mode = os.getenv('METHODOLOGY_RETRIEVAL_MODE', 'vector')
     if mode == 'lexical':
         return retrieve_lexical_methodology(query, limit)
     if mode != 'vector':
         return {'available': False, 'has_matches': False, 'passages': [],
                 'error': 'Invalid METHODOLOGY_RETRIEVAL_MODE.'}
+
+    # 3. Load the vector backend lazily to avoid circular module imports.
     from app.services import methodology_vectors as vectors
     from app.services.financial_store import FinancialStoreUnavailable
 
+
+    # 4. Retrieve vector evidence without silently falling back to lexical search.
     try:
         return vectors.retrieve_vectors(query.strip(), limit)
+
+    # 5. Preserve controlled errors and sanitize unexpected corpus/database failures.
     except vectors.MethodologyVectorUnavailable as error:
         message = str(error)
     except (OSError, ValueError, KeyError, TypeError, FinancialStoreUnavailable):
         message = 'Methodology vector corpus or database unavailable.'
+
+    # 6. Return an unavailable evidence record for the Agent and source card.
     return {'report_kind': 'methodology_retrieval', 'available': False,
             'retrieval_method': 'OpenAI embeddings / PostgreSQL pgvector cosine similarity',
             'has_matches': False, 'passages': [], 'error': message}

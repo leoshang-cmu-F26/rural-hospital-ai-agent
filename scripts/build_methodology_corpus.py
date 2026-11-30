@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from app.common.constants import HTTP_STATUS
+
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_PATH = ROOT / 'data/reference/methodology/corpus.json'
 SOURCES = [
@@ -43,41 +45,61 @@ class TextExtractor(HTMLParser):
     """Extract body text without scripts, styles or hidden executable material."""
 
     def __init__(self):
+
+        # Initialize parser state and collected source text.
         super().__init__()
         self.ignored = 0
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
+
+        # 1. Track excluded executable/style sections.
         if tag in ('script', 'style', 'noscript'):
             self.ignored += 1
+
+        # 2. Preserve visible block boundaries outside excluded sections.
         if tag in ('p', 'div', 'h1', 'h2', 'h3', 'li', 'br') and not self.ignored:
             self.parts.append('\n')
 
     def handle_endtag(self, tag):
+
+        # 1. Leave excluded sections when their closing tag arrives.
         if tag in ('script', 'style', 'noscript') and self.ignored:
             self.ignored -= 1
+
+        # 2. Preserve paragraph and list-item boundaries.
         if tag in ('p', 'li') and not self.ignored:
             self.parts.append('\n')
 
     def handle_data(self, text):
+
+        # Collect text only outside excluded sections.
         if not self.ignored:
             self.parts.append(text)
 
 
 def build_corpus():
     """Refresh all sources atomically; fail instead of saving partial/empty evidence."""
+
+    # 1. Download only configured official sources.
     documents = []
     for source in SOURCES:
         response = requests.get(source['url'], timeout=45)
         # A reviewed official excerpt is explicit fallback evidence, not a fresh download.
-        if response.status_code == 403 and source['id'] == 'hrsa-shortage':
+        if response.status_code == HTTP_STATUS.FORBIDDEN and source['id'] == 'hrsa-shortage':
+
+            # 1.1 Read the HRSA-specific reviewed excerpt when that source returns 403.
             fallback = json.loads(
                 (CORPUS_PATH.parent / 'hrsa_reviewed_excerpt.json').read_text(encoding='utf-8')
             )
+
+            # 1.2 Verify fallback content and URL before retaining its original review date.
             content = fallback['content']
             digest = hashlib.sha256(content.encode('utf-8')).hexdigest()
             if digest != fallback['content_sha256'] or fallback['source_url'] != source['url']:
                 raise ValueError('Reviewed HRSA excerpt integrity check failed.')
+
+            # 1.3 Preserve fallback provenance instead of claiming a fresh download.
             documents.append(
                 {
                     'id': source['id'],
@@ -95,9 +117,13 @@ def build_corpus():
             )
             print(source['id'], len(content), 'characters (reviewed excerpt; HTTP 403)')
             continue
+
+        # 2. Reject failed downloads and redirects to an unexpected host.
         response.raise_for_status()
         if urlparse(response.url).hostname != urlparse(source['url']).hostname:
             raise ValueError('Unexpected redirect outside the approved source host.')
+
+        # 3. Extract HTML text and normalize whitespace within nonempty lines.
         extractor = TextExtractor()
         extractor.feed(response.text)
         lines = []
@@ -105,6 +131,8 @@ def build_corpus():
             normalized = ' '.join(line.split())
             if normalized:
                 lines.append(normalized)
+
+        # 4. Keep only the configured source section and reject layout changes.
         text = '\n'.join(lines)
         start = text.find(source['start'])
         if start < 0:
@@ -116,6 +144,8 @@ def build_corpus():
         text = text[:end].strip()
         if len(text) < 250:
             raise ValueError('Source content too short for a methodology document.')
+
+        # 5. Record the extracted section with source metadata and checksum.
         documents.append(
             {
                 'id': source['id'],
@@ -133,6 +163,8 @@ def build_corpus():
         )
         print(source['id'], len(text), 'characters')
     # Table excerpts retain the reviewed PDF page references and source checksum.
+
+    # 6. Load dictionary excerpts and verify their binding to the local PDF.
     supplement = json.loads(
         (CORPUS_PATH.parent / 'cms_dictionary_passages.json').read_text(encoding='utf-8')
     )
@@ -141,8 +173,12 @@ def build_corpus():
     ).hexdigest()
     if pdf_hash != supplement['source_pdf_sha256']:
         raise ValueError('CMS dictionary PDF changed; re-extract and review its table cells.')
+
+    # 7. Merge verified PDF excerpts with the official web sections.
     for document in supplement['documents']:
         documents.append(document)
+
+    # 8. Write a temporary corpus and replace the final file only after serialization.
     CORPUS_PATH.parent.mkdir(parents=True, exist_ok=True)
     temporary = CORPUS_PATH.with_suffix('.tmp')
     temporary.write_text(

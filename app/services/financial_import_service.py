@@ -13,6 +13,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from app.common.constants import HTTP_STATUS
 from app.services import financial_store as store
 from app.utils.state_utils import normalize_state
 
@@ -207,7 +208,15 @@ def run_import(
     state = normalize_state(state)
     if init_db:
         store.initialize_schema()
-    retry = Retry(total=3, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504))
+    # Retry rate limits and transient server failures using shared HTTP names.
+    retry_statuses = (
+        HTTP_STATUS.TOO_MANY_REQUESTS,
+        HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        HTTP_STATUS.BAD_GATEWAY,
+        HTTP_STATUS.SERVICE_UNAVAILABLE,
+        HTTP_STATUS.GATEWAY_TIMEOUT,
+    )
+    retry = Retry(total=3, backoff_factor=2, status_forcelist=retry_statuses)
     with requests.Session() as session:
         session.mount('https://', HTTPAdapter(max_retries=retry))
         # Discover the current catalog before choosing source years.

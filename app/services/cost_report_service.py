@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import requests
+
+from app.common.constants import HTTP_STATUS
 from cachetools import TTLCache
 
 from app.models.financial import HospitalFinancialRecord
@@ -305,7 +307,7 @@ def fetch_cost_report_rows(
     try:
         response = _request_rows(dataset_id, facility_id)
 
-        if response.status_code == 404:
+        if response.status_code == HTTP_STATUS.NOT_FOUND:
             logger.warning(
                 "Cost report dataset %s (%d) returned 404; " "refreshing CMS catalog",
                 dataset_id,
@@ -321,7 +323,7 @@ def fetch_cost_report_rows(
                 cache_key = (dataset_id, facility_id)
                 response = _request_rows(dataset_id, facility_id)
 
-        if response.status_code == 404:
+        if response.status_code == HTTP_STATUS.NOT_FOUND:
             raise CostReportUnavailableError(
                 year,
                 "dataset ID no longer exists at CMS",

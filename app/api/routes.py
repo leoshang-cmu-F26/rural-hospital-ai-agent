@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.agents.agent import AgentRequest, AgentResponse
 from app.agents.hospital_agent import ask_hospital_agent
-from app.common.constants import HOSPITAL_FIELDS
+from app.common.constants import HOSPITAL_FIELDS, HTTP_STATUS
 from app.models.financial import (
     FinancialHistory,
     FinancialIndicators,
@@ -80,7 +80,7 @@ def get_hospitals(state: str):
 
     except ValueError as error:
         raise HTTPException(
-            status_code=400,
+            status_code=HTTP_STATUS.BAD_REQUEST,
             detail=str(error),
         )
 
@@ -91,7 +91,7 @@ def search_hospitals(name: str, state: str | None = None, county: str | None = N
     try:
         return search_hospitals_by_name(name, state=state, county=county)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=HTTP_STATUS.BAD_REQUEST, detail=str(error))
 
 
 @router.get("/hospitals/rural")
@@ -110,13 +110,13 @@ def rural_hospitals(
     try:
         return list_rural_hospitals(state, county, zip_code, limit, year)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=HTTP_STATUS.BAD_REQUEST, detail=str(error))
     except (
         FinancialStoreUnavailable,
         CostReportUnavailableError,
         requests.RequestException,
     ) as error:
-        raise HTTPException(status_code=503, detail=str(error))
+        raise HTTPException(status_code=HTTP_STATUS.SERVICE_UNAVAILABLE, detail=str(error))
 
 
 @router.get("/hospitals/{facility_id}", response_model=Hospital)
@@ -125,7 +125,7 @@ def get_hospital(facility_id: str):
     hospital = get_hospital_by_id(facility_id)
 
     if hospital is None:
-        raise HTTPException(status_code=404, detail="Hospital not found")
+        raise HTTPException(status_code=HTTP_STATUS.NOT_FOUND, detail="Hospital not found")
 
     return hospital
 
@@ -149,13 +149,13 @@ def _load_financial_record(
 
     except CostReportUnavailableError as error:
         raise HTTPException(
-            status_code=503,
+            status_code=HTTP_STATUS.SERVICE_UNAVAILABLE,
             detail=str(error),
         )
 
     if financial_data is None:
         raise HTTPException(
-            status_code=404,
+            status_code=HTTP_STATUS.NOT_FOUND,
             detail="Financial data not found",
         )
 
@@ -177,13 +177,13 @@ def _load_financial_history(
 
     except ValueError as error:
         raise HTTPException(
-            status_code=400,
+            status_code=HTTP_STATUS.BAD_REQUEST,
             detail=str(error),
         )
 
     except CostReportUnavailableError as error:
         raise HTTPException(
-            status_code=503,
+            status_code=HTTP_STATUS.SERVICE_UNAVAILABLE,
             detail=str(error),
         )
 
@@ -232,7 +232,7 @@ def get_raw_hospital_financials(
 
     except CostReportUnavailableError as error:
         raise HTTPException(
-            status_code=503,
+            status_code=HTTP_STATUS.SERVICE_UNAVAILABLE,
             detail=str(error),
         )
 
@@ -296,7 +296,7 @@ def get_hospital_financial_trend(
         for year, reason in history.years_unavailable.items():
             unavailable_years[str(year)] = reason
         raise HTTPException(
-            status_code=404,
+            status_code=HTTP_STATUS.NOT_FOUND,
             detail={
                 "message": (
                     "No cost report data found for this hospital "
@@ -337,7 +337,7 @@ def chat_with_agent(request: AgentRequest):
 
     if not message:
         raise HTTPException(
-            status_code=400,
+            status_code=HTTP_STATUS.BAD_REQUEST,
             detail="message must not be blank",
         )
 
@@ -359,7 +359,7 @@ def chat_with_agent(request: AgentRequest):
         logger.exception("Agent request failed")
 
         raise HTTPException(
-            status_code=502,
+            status_code=HTTP_STATUS.BAD_GATEWAY,
             detail=(
                 "The AI agent could not complete the request: "
                 f"{type(error).__name__}: {error}"
@@ -377,7 +377,7 @@ def chat_with_agent_stream(request: AgentRequest):
     """Stream public progress, evidence metadata and the final chat answer."""
     message = request.message.strip()
     if not message:
-        raise HTTPException(status_code=400, detail="message must not be blank")
+        raise HTTPException(status_code=HTTP_STATUS.BAD_REQUEST, detail="message must not be blank")
     # Stream the same validated conversation state as the non-streaming route.
     options = {
         "history": request.history,
